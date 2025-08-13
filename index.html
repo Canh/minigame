@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Mini Game - Quỹ Tín Dụng Tây Sài Gòn</title>
+<style>
+  :root{--primary:#2e7d32;--accent:#ffb300;--card:#ffffffcc}
+  body{margin:0;font-family:Arial,Helvetica,sans-serif;background:linear-gradient(180deg,#e8f5e9,#fff);display:flex;min-height:100vh;align-items:center;justify-content:center;padding:16px}
+  .wrap{width:100%;max-width:420px;background:var(--card);border-radius:14px;box-shadow:0 8px 30px rgba(0,0,0,0.12);padding:18px;text-align:center}
+  h1{margin:6px 0;color:var(--primary);font-size:20px}
+  p.lead{font-size:14px;color:#333;margin:8px 0 14px}
+  input{width:100%;padding:12px;border-radius:10px;border:1px solid #ddd;font-size:16px;box-sizing:border-box;margin:8px 0}
+  button{cursor:pointer}
+  button.primary{width:100%;padding:12px;border-radius:10px;border:none;background:var(--primary);color:#fff;font-size:16px}
+  button.secondary{padding:10px 14px;border-radius:10px;border:1px solid #eee;background:#fff;margin:6px 4px}
+  .question{margin-top:14px}
+  .opt{display:block;width:100%;padding:12px;border-radius:10px;border:1px solid #ddd;background:#fff;margin:8px 0;font-size:16px}
+  .opt.correct{background:linear-gradient(90deg,#b9f6ca,#69f0ae);color:#004d00}
+  .opt.wrong{background:linear-gradient(90deg,#ffcdd2,#ff8a80);color:#5d0000}
+  .message{margin-top:12px;font-weight:bold}
+  #canvasConfetti{position:fixed;left:0;top:0;pointer-events:none;z-index:9999}
+  small.note{display:block;color:#555;margin-top:8px}
+  .err{color:#b00020;margin-top:8px;font-size:14px}
+  .hide{display:none}
+</style>
+</head>
+<body>
+<div class="wrap" id="app">
+  <h1>🎉 Mini Game - Quỹ Tín Dụng Tây Sài Gòn</h1>
+  <p class="lead">Chào mừng bạn tham gia mini game cùng với Quỹ Tín Dụng Tây Sài Gòn</p>
+
+  <div id="step-phone">
+    <input id="phone" type="tel" placeholder="Nhập số điện thoại (bắt buộc)" />
+    <button class="primary" id="btnStart">Bắt đầu</button>
+    <div>
+      <button class="secondary" id="btnPlayMusic">▶ Bật nhạc</button>
+      <button class="secondary" id="btnStopMusic">⏸ Tắt nhạc</button>
+    </div>
+    <small class="note">Nhạc bật bằng tay để không bị chặn trên điện thoại.</small>
+    <p id="phoneMsg" class="err"></p>
+  </div>
+
+  <div id="step-game" class="hide">
+    <div id="q1" class="question">
+      <p><b>Câu 1:</b> Quỹ Tín Dụng Tây Sài Gòn đã hoạt động được bao nhiêu năm?</p>
+      <button class="opt" onclick="choose(1,'5 năm')">5 năm</button>
+      <button class="opt" onclick="choose(1,'10 năm')">10 năm</button>
+      <button class="opt" onclick="choose(1,'18 năm')">18 năm</button>
+    </div>
+
+    <div id="q2" class="question hide">
+      <p><b>Câu 2:</b> Lãi suất tiết kiệm kỳ hạn 13 tháng tại Quỹ Tây Sài Gòn là bao nhiêu?</p>
+      <button class="opt" onclick="choose(2,'5%')">5%</button>
+      <button class="opt" onclick="choose(2,'5.5%')">5.5%</button>
+      <button class="opt" onclick="choose(2,'6.2%')">6.2%</button>
+    </div>
+
+    <div id="resultBox" class="hide">
+      <p id="resultMsg" class="message"></p>
+      <p style="font-size:14px;color:#333">Xin mời quý khách đến Quỹ TD Tây Sài Gòn tại <b>2276 Vĩnh Lộc</b> để nhận quà nhé.</p>
+      <button class="primary" onclick="window.location.reload()">Chơi lại</button>
+    </div>
+  </div>
+</div>
+
+<canvas id="canvasConfetti"></canvas>
+<audio id="bgMusic" loop>
+  <!-- Thay link mp3 công khai nếu muốn -->
+  <source src="" type="audio/mpeg">
+</audio>
+
+<script>
+/* ====== CẤU HÌNH ====== */
+const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxhYfyGisZEGr04GIxLStsu7MR4UaUcUQapobRUrVuQFEkbKJAuRu-0Zk6MdhXTigFH/exec"; // dán URL Web App vào đây
+const CORRECT = { 1: "18 năm", 2: "6.2%" };
+
+/* ====== BIẾN & DOM ====== */
+let phone = "";
+let answersUser = {1:"",2:""};
+const phoneInput = document.getElementById('phone');
+const phoneMsg   = document.getElementById('phoneMsg');
+const stepPhone  = document.getElementById('step-phone');
+const stepGame   = document.getElementById('step-game');
+
+/* ====== SỰ KIỆN ====== */
+document.getElementById('btnStart').addEventListener('click', startGame);
+document.getElementById('btnPlayMusic').addEventListener('click', ()=>bgMusic.play().catch(()=>{}));
+document.getElementById('btnStopMusic').addEventListener('click', ()=>bgMusic.pause());
+
+async function startGame(){
+  phoneMsg.textContent = "";
+  phone = phoneInput.value.trim();
+  if(!/^[0-9]{7,12}$/.test(phone)){
+    phoneMsg.textContent = "Vui lòng nhập số điện thoại hợp lệ (7–12 chữ số).";
+    return;
+  }
+  try {
+    const res = await fetch(SCRIPT_URL, {
+      method: "POST",
+      headers: {"Content-Type":"application/json"},
+      body: JSON.stringify({ action:"check", sdt: phone })
+    });
+    const data = await res.json();
+    if(data.status === "exists"){
+      phoneMsg.textContent = "Số điện thoại này đã tham gia rồi. Cảm ơn bạn!";
+      return;
+    }
+    stepPhone.classList.add('hide');
+    stepGame.classList.remove('hide');
+  } catch (e) {
+    phoneMsg.textContent = "Lỗi kết nối, vui lòng thử lại.";
+  }
+}
+
+function choose(qNum, value){
+  // khoá các nút của câu hiện tại
+  const qEl = document.getElementById('q'+qNum);
+  qEl.querySelectorAll('.opt').forEach(b=>b.disabled=true);
+
+  answersUser[qNum] = value;
+  const isCorrect = value === CORRECT[qNum];
+
+  // tô màu nút đã chọn
+  qEl.querySelectorAll('.opt').forEach(btn=>{
+    if(btn.textContent.trim() === value){
+      btn.classList.add(isCorrect ? 'correct':'wrong');
+    }
+  });
+
+  // hiện đáp án đúng ngay nếu trả lời sai
+  if(!isCorrect){
+    const correctBtn = Array.from(qEl.querySelectorAll('.opt'))
+      .find(b => b.textContent.trim() === CORRECT[qNum]);
+    if(correctBtn) correctBtn.classList.add('correct');
+  }
+
+  // qua câu tiếp theo / kết thúc
+  if(qNum === 1){
+    setTimeout(()=>{
+      document.getElementById('q1').classList.add('hide');
+      document.getElementById('q2').classList.remove('hide');
+    }, 800);
+  }else{
+    setTimeout(()=>finishGame(), 800);
+  }
+}
+
+async function finishGame(){
+  try{
+    const res = await fetch(SCRIPT_URL, {
+      method: "POST",
+      headers: {"Content-Type":"application/json"},
+      body: JSON.stringify({
+        action: "submit",
+        sdt: phone,
+        cau1: answersUser[1],
+        cau2: answersUser[2]
+      })
+    });
+    await res.json(); // không cần dùng dữ liệu trả về
+
+    const isAllCorrect = answersUser[1]===CORRECT[1] && answersUser[2]===CORRECT[2];
+    const resultMsg = document.getElementById('resultMsg');
+    if(isAllCorrect){
+      resultMsg.innerHTML = "🎉 Chúc mừng! Bạn trả lời CHÍNH XÁC cả 2 câu. Bạn nhận được 1 phiếu đặc biệt tại Phở Sinh Đôi.";
+      runConfetti(120);
+    }else{
+      resultMsg.innerHTML = `😊 Cảm ơn bạn đã tham gia!<br>
+        Câu 1 đúng: <b>${CORRECT[1]}</b> (bạn chọn: <b>${answersUser[1]||'—'}</b>)<br>
+        Câu 2 đúng: <b>${CORRECT[2]}</b> (bạn chọn: <b>${answersUser[2]||'—'}</b>)`;
+      runConfetti(70);
+    }
+    document.getElementById('q2').classList.add('hide');
+    document.getElementById('resultBox').classList.remove('hide');
+  }catch(e){
+    alert("Lỗi lưu kết quả. Vui lòng thử lại.");
+  }
+}
+
+/* ====== CONFETTI đơn giản ====== */
+const cvs = document.getElementById('canvasConfetti');
+const ctx = cvs.getContext('2d');
+function resize(){ cvs.width=innerWidth; cvs.height=innerHeight; }
+addEventListener('resize', resize); resize();
+
+function runConfetti(n){
+  let parts=[];
+  for(let i=0;i<n;i++){
+    parts.push({
+      x:Math.random()*cvs.width,
+      y:Math.random()*cvs.height/2,
+      vx:(Math.random()-0.5)*6,
+      vy:Math.random()*6+2,
+      r:Math.random()*6+3,
+      color:`hsl(${Math.random()*360},70%,60%)`,
+      life:Math.random()*80+40
+    });
+  }
+  function frame(){
+    ctx.clearRect(0,0,cvs.width,cvs.height);
+    for(let i=parts.length-1;i>=0;i--){
+      const p=parts[i];
+      p.x+=p.vx; p.y+=p.vy; p.vy+=0.12; p.life--;
+      ctx.fillStyle=p.color; ctx.fillRect(p.x,p.y,p.r,p.r*0.6);
+      if(p.life<=0 || p.y>cvs.height) parts.splice(i,1);
+    }
+    if(parts.length) requestAnimationFrame(frame);
+  }
+  frame();
+}
+const bgMusic = document.getElementById('bgMusic');
+</script>
+</body>
+</html>
