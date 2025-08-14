@@ -31,15 +31,9 @@
   <p class="lead">Chào mừng bạn tham gia mini game cùng với Quỹ Tín Dụng Tây Sài Gòn</p>
 
   <div id="step-phone">
-    <input id="phone" type="tel" placeholder="Nhập số điện thoại (bắt buộc)" />
-    <button class="primary" id="btnStart">Bắt đầu</button>
-    <div>
-      <button class="secondary" id="btnPlayMusic">▶ Bật nhạc</button>
-      <button class="secondary" id="btnStopMusic">⏸ Tắt nhạc</button>
+    <button class="primary" id="btnStart">Bắt đầu trò chơi</button>
+       
     </div>
-    <small class="note">Nhạc bật bằng tay để không bị chặn trên điện thoại.</small>
-    <p id="phoneMsg" class="err"></p>
-  </div>
 
   <div id="step-game" class="hide">
     <div id="q1" class="question">
@@ -65,52 +59,29 @@
 </div>
 
 <canvas id="canvasConfetti"></canvas>
-<audio id="bgMusic" loop>
-  <!-- Thay link mp3 công khai nếu muốn -->
-  <source src="" type="audio/mpeg">
-</audio>
 
 <script>
 /* ====== CẤU HÌNH ====== */
-const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxhYfyGisZEGr04GIxLStsu7MR4UaUcUQapobRUrVuQFEkbKJAuRu-0Zk6MdhXTigFH/exec"; // dán URL Web App vào đây
 const CORRECT = { 1: "18 năm", 2: "6.2%" };
+const GOOGLE_FORM_URL = "https://docs.google.com/forms/d/e/1FAIpQLScusZ1FwymwuZnKJNlM4hq_cATiZ5edYSXp1FDU5z33LOrTIw/viewform"; // URL Google Form của bạn
 
 /* ====== BIẾN & DOM ====== */
-let phone = "";
-let answersUser = {1:"",2:""};
-const phoneInput = document.getElementById('phone');
-const phoneMsg   = document.getElementById('phoneMsg');
+// let phone = ""; // Không cần thiết nữa
+// let answersUser = {1:"",2:""}; // Vẫn cần để lưu đáp án
+// const phoneInput = document.getElementById('phone'); // Không cần thiết nữa
+// const phoneMsg   = document.getElementById('phoneMsg'); // Không cần thiết nữa
 const stepPhone  = document.getElementById('step-phone');
 const stepGame   = document.getElementById('step-game');
+let answersUser = {1:"",2:""}; // Khai báo lại biến này ở đây cho rõ ràng
 
 /* ====== SỰ KIỆN ====== */
 document.getElementById('btnStart').addEventListener('click', startGame);
-document.getElementById('btnPlayMusic').addEventListener('click', ()=>bgMusic.play().catch(()=>{}));
-document.getElementById('btnStopMusic').addEventListener('click', ()=>bgMusic.pause());
 
 async function startGame(){
-  phoneMsg.textContent = "";
-  phone = phoneInput.value.trim();
-  if(!/^[0-9]{7,12}$/.test(phone)){
-    phoneMsg.textContent = "Vui lòng nhập số điện thoại hợp lệ (7–12 chữ số).";
-    return;
-  }
-  try {
-    const res = await fetch(SCRIPT_URL, {
-      method: "POST",
-      headers: {"Content-Type":"application/json"},
-      body: JSON.stringify({ action:"check", sdt: phone })
-    });
-    const data = await res.json();
-    if(data.status === "exists"){
-      phoneMsg.textContent = "Số điện thoại này đã tham gia rồi. Cảm ơn bạn!";
-      return;
-    }
-    stepPhone.classList.add('hide');
-    stepGame.classList.remove('hide');
-  } catch (e) {
-    phoneMsg.textContent = "Lỗi kết nối, vui lòng thử lại.";
-  }
+  // Toàn bộ logic kiểm tra số điện thoại đã bị loại bỏ.
+  // Trò chơi sẽ bắt đầu ngay khi nhấn nút.
+  stepPhone.classList.add('hide');
+  stepGame.classList.remove('hide');
 }
 
 function choose(qNum, value){
@@ -147,35 +118,24 @@ function choose(qNum, value){
 }
 
 async function finishGame(){
-  try{
-    const res = await fetch(SCRIPT_URL, {
-      method: "POST",
-      headers: {"Content-Type":"application/json"},
-      body: JSON.stringify({
-        action: "submit",
-        sdt: phone,
-        cau1: answersUser[1],
-        cau2: answersUser[2]
-      })
-    });
-    await res.json(); // không cần dùng dữ liệu trả về
-
-    const isAllCorrect = answersUser[1]===CORRECT[1] && answersUser[2]===CORRECT[2];
-    const resultMsg = document.getElementById('resultMsg');
-    if(isAllCorrect){
-      resultMsg.innerHTML = "🎉 Chúc mừng! Bạn trả lời CHÍNH XÁC cả 2 câu. Bạn nhận được 1 phiếu đặc biệt tại Phở Sinh Đôi.";
-      runConfetti(120);
-    }else{
-      resultMsg.innerHTML = `😊 Cảm ơn bạn đã tham gia!<br>
-        Câu 1 đúng: <b>${CORRECT[1]}</b> (bạn chọn: <b>${answersUser[1]||'—'}</b>)<br>
-        Câu 2 đúng: <b>${CORRECT[2]}</b> (bạn chọn: <b>${answersUser[2]||'—'}</b>)`;
-      runConfetti(70);
-    }
-    document.getElementById('q2').classList.add('hide');
-    document.getElementById('resultBox').classList.remove('hide');
-  }catch(e){
-    alert("Lỗi lưu kết quả. Vui lòng thử lại.");
+  const isAllCorrect = answersUser[1]===CORRECT[1] && answersUser[2]===CORRECT[2];
+  const resultMsg = document.getElementById('resultMsg');
+  if(isAllCorrect){
+    resultMsg.innerHTML = "🎉 Chúc mừng! Bạn trả lời CHÍNH XÁC cả 2 câu. Bạn nhận được 1 phiếu đặc biệt tại Phở Sinh Đôi.";
+    runConfetti(120);
+  }else{
+    resultMsg.innerHTML = `😊 Cảm ơn bạn đã tham gia!<br>
+      Câu 1 đúng: <b>${CORRECT[1]}</b> (bạn chọn: <b>${answersUser[1]||'—'}</b>)<br>
+      Câu 2 đúng: <b>${CORRECT[2]}</b> (bạn chọn: <b>${answersUser[2]||'—'}</b>)`;
+    runConfetti(70);
   }
+  document.getElementById('q2').classList.add('hide');
+  document.getElementById('resultBox').classList.remove('hide');
+
+  // Chuyển hướng người dùng đến Google Form sau một khoảng thời gian
+  setTimeout(() => {
+    window.location.href = GOOGLE_FORM_URL;
+  }, 3000); // Chuyển hướng sau 3 giây
 }
 
 /* ====== CONFETTI đơn giản ====== */
@@ -209,7 +169,6 @@ function runConfetti(n){
   }
   frame();
 }
-const bgMusic = document.getElementById('bgMusic');
 </script>
 </body>
 </html>
